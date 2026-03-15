@@ -3,7 +3,7 @@ use std::{
 	sync::Arc,
 };
 
-use conduwuit::trace;
+use conduwuit::{trace, warn, info};
 use conduwuit_core::{
 	Result, err, error, implement,
 	matrix::{
@@ -381,13 +381,22 @@ where
 		}
 	}
 
-	for appservice in self.services.appservice.read().await.values() {
-		if self
+	let appservices = self.services.appservice.read().await;
+	let appservice_count = appservices.len();
+	if appservice_count > 0 {
+		info!("append_pdu: checking {} appservices for room {} event from {}", appservice_count, room_id, pdu.sender());
+	}
+	for appservice in appservices.values() {
+		let in_room = self
 			.services
 			.state_cache
 			.appservice_in_room(room_id, appservice)
-			.await
-		{
+			.await;
+
+		info!("append_pdu: appservice '{}' in_room={} for room {}", appservice.registration.id, in_room, room_id);
+
+		if in_room {
+			info!("append_pdu: SENDING event to appservice '{}' (in_room match)", appservice.registration.id);
 			self.services
 				.sending
 				.send_pdu_appservice(appservice.registration.id.clone(), pdu_id)?;
@@ -404,6 +413,7 @@ where
 			{
 				let appservice_uid = appservice.registration.sender_localpart.as_str();
 				if state_key_uid == &appservice_uid {
+					info!("append_pdu: SENDING event to appservice '{}' (member state_key match)", appservice.registration.id);
 					self.services
 						.sending
 						.send_pdu_appservice(appservice.registration.id.clone(), pdu_id)?;
@@ -431,11 +441,13 @@ where
 			|| appservice.rooms.is_match(room_id.as_str())
 			|| matching_users(&appservice.users)
 		{
+			info!("append_pdu: SENDING event to appservice '{}' (namespace match)", appservice.registration.id);
 			self.services
 				.sending
 				.send_pdu_appservice(appservice.registration.id.clone(), pdu_id)?;
 		}
 	}
+	drop(appservices);
 
 	Ok(pdu_id)
 }
