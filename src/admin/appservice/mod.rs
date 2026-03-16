@@ -37,4 +37,30 @@ pub enum AppserviceCommand {
 	/// List all the currently registered appservices
 	#[clap(alias("list"))]
 	ListRegistered,
+
+	/// Clear the appservice_in_room cache
+	///
+	/// Forces re-evaluation of which appservices are present in which rooms.
+	/// Use this when appservice event delivery appears stuck.
+	#[clap(alias("clear-cache"))]
+	ClearCache,
+
+	/// Show appservice_in_room cache statistics
+	#[clap(alias("cache-stats"))]
+	CacheStats,
+
+	/// List rooms where an appservice's bridge user is joined
+	#[clap(alias("list-rooms"))]
+	ListRooms {
+		/// The appservice ID to check
+		appservice_identifier: String,
+	},
+
+	/// Run a full diagnostic on an appservice
+	///
+	/// Checks registration, bridge user status, cache state, and sending queue.
+	Diagnose {
+		/// The appservice ID to diagnose
+		appservice_identifier: String,
+	},
 }
