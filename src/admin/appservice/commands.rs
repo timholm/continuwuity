@@ -105,25 +105,24 @@ pub(super) async fn cache_stats(&self) -> Result {
 }
 
 #[admin_command]
-pub(super) async fn list_rooms(&self, appservice_identifier: String) -> Result {
-	let registrations = self.services.appservice.read().await;
-	let appservice = registrations.get(&appservice_identifier);
-
-	let Some(appservice) = appservice else {
-		return Err!("Appservice '{appservice_identifier}' not found.");
+pub(super) async fn list_appservice_rooms(&self, appservice_identifier: String) -> Result {
+	let sender_localpart = {
+		let registrations = self.services.appservice.read().await;
+		let appservice = registrations.get(&appservice_identifier);
+		let Some(appservice) = appservice else {
+			return Err!("Appservice '{appservice_identifier}' not found.");
+		};
+		appservice.registration.sender_localpart.clone()
 	};
 
 	let bridge_user_id = ruma::UserId::parse_with_server_name(
-		appservice.registration.sender_localpart.as_str(),
+		sender_localpart.as_str(),
 		self.services.globals.server_name(),
 	);
 
 	let Ok(bridge_user_id) = bridge_user_id else {
 		return Err!("Failed to parse bridge user ID");
 	};
-
-	// Drop the lock before doing async iteration
-	drop(registrations);
 
 	let rooms: Vec<_> = self
 		.services
@@ -155,24 +154,23 @@ pub(super) async fn list_rooms(&self, appservice_identifier: String) -> Result {
 pub(super) async fn diagnose(&self, appservice_identifier: String) -> Result {
 	use futures::io::AsyncWriteExt;
 
-	let registrations = self.services.appservice.read().await;
-	let appservice = registrations.get(&appservice_identifier);
-
-	let Some(appservice) = appservice else {
-		return Err!(
-			"Appservice '{appservice_identifier}' not found in memory. Check if it is registered."
-		);
+	let (url, sender, as_token_prefix, users_debug, aliases_debug) = {
+		let registrations = self.services.appservice.read().await;
+		let appservice = registrations.get(&appservice_identifier);
+		let Some(appservice) = appservice else {
+			return Err!(
+				"Appservice '{appservice_identifier}' not found in memory. Check if it is registered."
+			);
+		};
+		let as_token_len = appservice.registration.as_token.len();
+		(
+			appservice.registration.url.clone(),
+			appservice.registration.sender_localpart.clone(),
+			appservice.registration.as_token[..8.min(as_token_len)].to_owned(),
+			format!("{:?}", appservice.users),
+			format!("{:?}", appservice.aliases),
+		)
 	};
-
-	// Collect registration info before dropping lock
-	let url = appservice.registration.url.clone();
-	let sender = appservice.registration.sender_localpart.clone();
-	let as_token_len = appservice.registration.as_token.len();
-	let as_token_prefix = appservice.registration.as_token[..8.min(as_token_len)].to_owned();
-	let users_debug = format!("{:?}", appservice.users);
-	let aliases_debug = format!("{:?}", appservice.aliases);
-
-	drop(registrations);
 
 	write!(
 		self,

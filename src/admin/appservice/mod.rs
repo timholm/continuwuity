@@ -51,7 +51,7 @@ pub enum AppserviceCommand {
 
 	/// List rooms where an appservice's bridge user is joined
 	#[clap(alias("list-rooms"))]
-	ListRooms {
+	ListAppserviceRooms {
 		/// The appservice ID to check
 		appservice_identifier: String,
 	},
