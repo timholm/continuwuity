@@ -121,11 +121,15 @@ pub async fn appservice_in_room(&self, room_id: &RoomId, appservice: &Registrati
 			.ready_any(|user_id| appservice.users.is_match(user_id.as_str()))
 			.await;
 
-	self.appservice_in_room_cache
-		.write()
-		.entry(room_id.into())
-		.or_default()
-		.insert(appservice.registration.id.clone(), in_room);
+	// Only cache positive results — caching false prevents re-evaluation
+	// when an appservice user joins later.
+	if in_room {
+		self.appservice_in_room_cache
+			.write()
+			.entry(room_id.into())
+			.or_default()
+			.insert(appservice.registration.id.clone(), true);
+	}
 
 	in_room
 }

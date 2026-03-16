@@ -11,7 +11,7 @@ use ruma::{RoomAliasId, RoomId, UserId, api::appservice::Registration};
 use tokio::sync::{RwLock, RwLockReadGuard};
 
 pub use self::{namespace_regex::NamespaceRegex, registration_info::RegistrationInfo};
-use crate::{Dep, globals, sending, users};
+use crate::{Dep, globals, rooms, sending, users};
 
 pub struct Service {
 	registration_info: RwLock<Registrations>,
@@ -22,6 +22,7 @@ pub struct Service {
 struct Services {
 	globals: Dep<globals::Service>,
 	sending: Dep<sending::Service>,
+	state_cache: Dep<rooms::state_cache::Service>,
 	users: Dep<users::Service>,
 }
 
@@ -39,6 +40,8 @@ impl crate::Service for Service {
 			services: Services {
 				globals: args.depend::<globals::Service>("globals"),
 				sending: args.depend::<sending::Service>("sending"),
+				state_cache: args
+					.depend::<rooms::state_cache::Service>("rooms::state_cache"),
 				users: args.depend::<users::Service>("users"),
 			},
 			db: Data {
@@ -131,6 +134,10 @@ impl Service {
 			.write()
 			.await
 			.insert(id, registration.try_into()?);
+
+		// Clear stale appservice_in_room_cache entries so rooms that were
+		// previously cached as false get re-evaluated.
+		self.services.state_cache.clear_appservice_in_room_cache();
 
 		Ok(())
 	}

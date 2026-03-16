@@ -411,8 +411,9 @@ where
 				.as_ref()
 				.and_then(|state_key| UserId::parse(state_key.as_str()).ok())
 			{
-				let appservice_uid = appservice.registration.sender_localpart.as_str();
-				if state_key_uid == &appservice_uid {
+				if state_key_uid.localpart()
+					== appservice.registration.sender_localpart.as_str()
+				{
 					info!("append_pdu: SENDING event to appservice '{}' (member state_key match)", appservice.registration.id);
 					self.services
 						.sending
