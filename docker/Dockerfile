@@ -133,6 +133,8 @@ RUN mkdir /out
 
 FROM toolchain AS builder
 
+# Support 16K/64K page sizes (RPi5, Apple Silicon, etc.)
+ENV JEMALLOC_SYS_WITH_LG_PAGE=16
 
 # Get source
 COPY . .
